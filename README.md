@@ -59,6 +59,22 @@ cd got
 go install .
 ```
 
+### 零安装：通过 `go tool` 直接运行（推荐团队协作 / CI）
+
+`got` 本身仅依赖 Go 标准库，可作为单个极轻量的工具写入项目 `go.mod` 中（不会引入任何第三方传递依赖），无需开发者或 CI 环境预先安装 `got` 二进制：
+
+```bash
+# 1. 在主项目 go.mod 中声明 got（零三方依赖）
+go get -tool github.com/yougg/got@latest
+
+# 2. 初始化 got.mod（会自动跳过 got 自身，并将原 go.mod 中的其他 tool 一并迁移）
+go tool got init
+
+# 3. 之后所有开发工具仅维护在 got.mod / got.sum，通过 go tool got 执行
+go tool got get -tool golang.org/x/tools/cmd/stringer@latest
+go tool got exe stringer -type=Status
+```
+
 验证安装：
 
 ```bash

@@ -23,6 +23,8 @@ import (
 const (
 	// DefaultToolModulePath 是 `got init` 默认生成的模块路径。
 	DefaultToolModulePath = "got.local/tools"
+
+	gotModulePath = "github.com/yougg/got"
 )
 
 // Version 可在编译时通过 -ldflags "-X github.com/yougg/got/internal/cli.Version=vX.Y.Z" 注入。
@@ -198,7 +200,7 @@ func (a *App) runInit(ctx context.Context, r *runner.Runner, workDir, gotFileEnv
 	var externalTools []string
 	if mainMod != nil && len(mainMod.Tool) > 0 {
 		for _, item := range mainMod.Tool {
-			if item.Path == "" {
+			if item.Path == "" || item.Path == gotModulePath {
 				continue
 			}
 			if gomod.IsPackageInModule(item.Path, mainMod.Module.Path) {

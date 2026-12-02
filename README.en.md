@@ -59,6 +59,22 @@ cd got
 go install .
 ```
 
+### Zero-install: run via `go tool` (great for teams & CI)
+
+Because `got` has zero external dependencies, you can add `got` alone to your project's `go.mod` without pulling any third-party transitive dependencies or requiring developers/CI to pre-install a `got` binary:
+
+```bash
+# 1. Add got itself to the main go.mod (zero third-party dependencies)
+go get -tool github.com/yougg/got@latest
+
+# 2. Initialize got.mod (skips got itself and migrates any other existing tools from go.mod)
+go tool got init
+
+# 3. Manage and run all actual dev tools inside got.mod / got.sum via go tool got
+go tool got get -tool golang.org/x/tools/cmd/stringer@latest
+go tool got exe stringer -type=Status
+```
+
 Verify installation:
 
 ```bash

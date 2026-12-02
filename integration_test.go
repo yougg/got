@@ -1309,4 +1309,81 @@ func TestE2E_AdvancedEdgeCases(t *testing.T) {
 			t.Fatalf("got tool ftool after tidy failed: code=%d stdout=%q stderr=%q", code, stdout, stderr)
 		}
 	})
+
+	t.Run("zero-install invocation via go tool got", func(t *testing.T) {
+		repoRoot, err := os.Getwd()
+		if err != nil {
+			t.Fatalf("getwd: %v", err)
+		}
+
+		proj := t.TempDir()
+		mainGoMod := strings.Join([]string{
+			"module example.com/gotoolhost",
+			"",
+			"go 1.24",
+			"",
+			"tool github.com/yougg/got",
+			"",
+			"replace github.com/yougg/got => " + repoRoot,
+			"",
+		}, "\n")
+		if err := os.WriteFile(filepath.Join(proj, "go.mod"), []byte(mainGoMod), 0o644); err != nil {
+			t.Fatalf("write go.mod: %v", err)
+		}
+
+		runGo := func(dir string, args ...string) string {
+			t.Helper()
+			cmd := exec.Command("go", args...)
+			cmd.Dir = dir
+			var env []string
+			for _, kv := range os.Environ() {
+				key, _, _ := strings.Cut(kv, "=")
+				switch strings.ToUpper(key) {
+				case "GOPROXY", "GOSUMDB", "GOMODCACHE", "GOCACHE", "GOWORK", "GOFLAGS", "GOTFILE", "GOOS", "GOARCH":
+					continue
+				default:
+					env = append(env, kv)
+				}
+			}
+			env = append(env,
+				"GOPROXY="+h.proxyURL,
+				"GOSUMDB=off",
+				"GOMODCACHE="+h.goModCache,
+				"GOCACHE="+h.goCache,
+			)
+			cmd.Env = env
+			out, runErr := cmd.CombinedOutput()
+			if runErr != nil {
+				t.Fatalf("go %v failed: %v\n%s", args, runErr, string(out))
+			}
+			return string(out)
+		}
+
+		// 准备主项目 go.mod 的 github.com/yougg/got require 条目
+		runGo(proj, "mod", "tidy")
+
+		// 通过 `go tool got init` 初始化 got.mod，应跳过 github.com/yougg/got 自身，不将其复制到 got.mod
+		runGo(proj, "tool", "got", "init")
+		gotModBytes, err := os.ReadFile(filepath.Join(proj, "got.mod"))
+		if err != nil {
+			t.Fatalf("read got.mod: %v", err)
+		}
+		if strings.Contains(string(gotModBytes), "github.com/yougg/got") {
+			t.Fatalf("got init should not copy github.com/yougg/got into got.mod, got:\n%s", string(gotModBytes))
+		}
+
+		// 通过 `go tool got get` 添加工具，并通过 `go tool got exe` 执行
+		runGo(proj, "tool", "got", "get", "-tool", "example.com/probe/cmd/probetool@v1.0.0")
+		out := runGo(proj, "tool", "got", "exe", "probetool", "via-gotool", "arg2")
+		var rep probeReport
+		if err := json.Unmarshal([]byte(strings.TrimSpace(out)), &rep); err != nil {
+			t.Fatalf("unmarshal report %q: %v", out, err)
+		}
+		if rep.Version != "v1.0.0" || !sameRealPath(rep.Cwd, proj) {
+			t.Errorf("unexpected report via go tool got exe: %+v", rep)
+		}
+		if len(rep.Args) != 2 || rep.Args[0] != "via-gotool" || rep.Args[1] != "arg2" {
+			t.Errorf("unexpected args via go tool got exe: %v", rep.Args)
+		}
+	})
 }
