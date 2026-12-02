@@ -33,6 +33,22 @@ Go 1.24 introduced the `tool` directive in `go.mod` along with `go get -tool` an
 
 - **Go**: 1.24 or later.
 
+### Zero-install: run via `go tool` (great for teams & CI)
+
+Because `got` has zero external dependencies, you can add `got` alone to your project's `go.mod` without pulling any third-party transitive dependencies or requiring developers/CI to pre-install a `got` binary:
+
+```bash
+# 1. Add got itself to the main go.mod (zero third-party dependencies)
+go get -tool github.com/yougg/got@latest
+
+# 2. Initialize got.mod (skips got itself and migrates any other existing tools from go.mod)
+go tool got init
+
+# 3. Manage and run all actual dev tools inside got.mod / got.sum via go tool got
+go tool got get -tool golang.org/x/tools/cmd/stringer@latest
+go tool got exe stringer -type=Status
+```
+
 ### Download prebuilt binary
 
 Download the prebuilt archive for your platform (`linux/amd64`, `linux/arm64`, `darwin/arm64`, `windows/amd64`) from [GitHub Releases](https://github.com/yougg/got/releases), extract it, and place `got` (`got.exe` on Windows) in a directory on your `PATH`:
@@ -59,22 +75,6 @@ cd got
 go install .
 ```
 
-### Zero-install: run via `go tool` (great for teams & CI)
-
-Because `got` has zero external dependencies, you can add `got` alone to your project's `go.mod` without pulling any third-party transitive dependencies or requiring developers/CI to pre-install a `got` binary:
-
-```bash
-# 1. Add got itself to the main go.mod (zero third-party dependencies)
-go get -tool github.com/yougg/got@latest
-
-# 2. Initialize got.mod (skips got itself and migrates any other existing tools from go.mod)
-go tool got init
-
-# 3. Manage and run all actual dev tools inside got.mod / got.sum via go tool got
-go tool got get -tool golang.org/x/tools/cmd/stringer@latest
-go tool got exe stringer -type=Status
-```
-
 Verify installation:
 
 ```bash
@@ -86,6 +86,8 @@ got version
 ## Quick Start
 
 Initialize `got.mod` in your repository root and manage development tools:
+
+> If the `got` binary has not been installed directly, replace following `got` command below with `go tool got`
 
 ```bash
 # 1. Initialize got.mod (reuses sibling go.mod module path by default, or got.local/tools if none)
